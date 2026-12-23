@@ -1,0 +1,149 @@
+{
+  "name": "WhatsApp #360 - Resposta Automática (Evolution API)",
+  "nodes": [
+    {
+      "id": "360-node-webhook-0001",
+      "name": "Webhook",
+      "webhookId": "6cf98265-cbc8-4d0f-b5ab-5e049e11c2f4",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "options": {},
+        "path": "whatsapp-360",
+        "responseMode": "onReceived"
+      }
+    },
+    {
+      "id": "360-node-filter-0002",
+      "name": "Filtrar_360",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [
+        500,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "cond-nao-sou-eu",
+              "leftValue": "={{ $json.body?.data?.key?.fromMe === true }}",
+              "operator": {
+                "operation": "false",
+                "singleValue": true,
+                "type": "boolean"
+              }
+            },
+            {
+              "id": "cond-remote-jid-existe",
+              "leftValue": "={{ $json.body?.data?.key?.remoteJid || '' }}",
+              "operator": {
+                "operation": "notEmpty",
+                "singleValue": true,
+                "type": "string"
+              }
+            },
+            {
+              "id": "cond-apenas-privado",
+              "leftValue": "={{ $json.body?.data?.key?.remoteJid || '' }}",
+              "operator": {
+                "operation": "notRegex",
+                "type": "string"
+              },
+              "rightValue": "@g\\.us$|@broadcast$|@newsletter$"
+            },
+            {
+              "id": "cond-texto-puro",
+              "leftValue": "={{ $json.body?.data?.messageType || '' }}",
+              "operator": {
+                "operation": "regex",
+                "type": "string"
+              },
+              "rightValue": "^(conversation|extendedTextMessage)$"
+            },
+            {
+              "id": "cond-tag-360",
+              "leftValue": "={{ $json.body?.data?.message?.conversation || $json.body?.data?.message?.extendedTextMessage?.text || '' }}",
+              "operator": {
+                "operation": "regex",
+                "type": "string"
+              },
+              "rightValue": "(^|[^0-9A-Za-z_])#360($|[^0-9A-Za-z_])"
+            }
+          ],
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          }
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "360-node-sendtext-0003",
+      "name": "Responder_Recebido",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        780,
+        300
+      ],
+      "parameters": {
+        "contentType": "json",
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "SUA_EVOLUTION_API_KEY"
+            }
+          ]
+        },
+        "jsonBody": "={{ { number: ($json.body?.data?.key?.remoteJid?.endsWith('@s.whatsapp.net') ? $json.body.data.key.remoteJid : ($json.body?.data?.key?.remoteJidAlt?.endsWith('@s.whatsapp.net') ? $json.body.data.key.remoteJidAlt : $json.body?.data?.key?.remoteJid)), text: 'Recebido', quoted: { key: { remoteJid: $json.body.data.key.remoteJid, fromMe: false, id: $json.body.data.key.id }, message: { conversation: $json.body?.data?.message?.conversation || $json.body?.data?.message?.extendedTextMessage?.text || '' } } } }}",
+        "method": "POST",
+        "options": {},
+        "sendBody": true,
+        "sendHeaders": true,
+        "specifyBody": "json",
+        "url": "http://host.docker.internal:8080/message/sendText/otimizador_ifood"
+      }
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Filtrar_360",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filtrar_360": {
+      "main": [
+        [
+          {
+            "node": "Responder_Recebido",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false,
+  "meta": {}
+}
